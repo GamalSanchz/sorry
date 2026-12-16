@@ -473,11 +473,12 @@ body {
   display: none !important;
 }
 
-/* Respeta a quien tiene las animaciones desactivadas */
+/* "Reducir animaciones": se apagan solo los movimientos decorativos en bucle.
+   Las reacciones de un toque (cosquillas, confeti) se mantienen, porque en muchos
+   celulares esta opción viene activada sola por el ahorro de batería. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+  .bg-float,
+  .illustration-wrap,
+  .btn-yes { animation: none; }
+  .typing::after { animation: none; }
 }

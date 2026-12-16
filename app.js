@@ -5,6 +5,93 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const buzz = (pattern) => { try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) {} };
 
+  /* ---------- Avisos a tu celular (ntfy.sh) ----------
+     1) Instala la app "ntfy" en tu cel (Android / iPhone).
+     2) Toca "+" y suscríbete a este mismo tema (tal cual, en minúsculas).
+     Para probar tú sin que te llegue aviso, abre la página con ?nonotify al final. */
+  const NTFY_TOPIC = 'sorry-gamal-a9a831a36e501c2e';
+  // Respaldo por Gmail: URL de tu Apps Script (termina en /exec). Si está vacío, no se usa.
+  const GMAIL_URL = 'https://script.google.com/macros/s/AKfycbwkElsJXWr_c5qWgQpqjmTE8Qvi6-mBxpPeyUQ8Pr2pW5yGgf8F_vZ1epcApIiDwLmF/exec';
+  const GMAIL_KEY = 'sorry-key-4f7c1e92';
+
+  const params = new URLSearchParams(location.search);
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const notifyOff = params.has('nonotify') || (isLocal && !params.has('notify'));
+
+  /* ---------- ¿Quién entró? Etiqueta del link + dispositivo + ID anónimo ----------
+     A ella le mandas el link con ?para=ella  -> el aviso dice "link: ella".
+     Sin etiqueta, el aviso lo marca como "link SIN etiqueta" (alguien más lo abrió).
+     Solo se guarda tipo de dispositivo y un ID aleatorio; no IP ni ubicación. */
+  function describeVisitor() {
+    const ua = navigator.userAgent || '';
+    const os = /Android/i.test(ua) ? 'Android'
+      : /iPhone/i.test(ua) ? 'iPhone'
+      : /iPad/i.test(ua) ? 'iPad'
+      : /Windows/i.test(ua) ? 'Windows'
+      : /Mac OS X|Macintosh/i.test(ua) ? 'Mac'
+      : /Linux|X11/i.test(ua) ? 'Linux' : 'SO desconocido';
+    const browser = /SamsungBrowser/i.test(ua) ? 'Samsung Internet'
+      : /Edg\//i.test(ua) ? 'Edge'
+      : /OPR\/|Opera/i.test(ua) ? 'Opera'
+      : /Firefox|FxiOS/i.test(ua) ? 'Firefox'
+      : /CriOS|Chrome/i.test(ua) ? 'Chrome'
+      : /Safari/i.test(ua) ? 'Safari' : 'navegador desconocido';
+    const scr = `${screen.width}×${screen.height}`;
+    const lang = navigator.language || '?';
+
+    let vid = null, visits = 1, isNew = true;
+    try {
+      vid = localStorage.getItem('sorry_vid');
+      if (vid) {
+        isNew = false;
+        visits = (parseInt(localStorage.getItem('sorry_visits'), 10) || 1) + 1;
+      } else {
+        vid = Math.random().toString(36).slice(2, 8);
+      }
+      localStorage.setItem('sorry_vid', vid);
+      localStorage.setItem('sorry_visits', String(visits));
+    } catch (e) { vid = 'sin-id'; }
+
+    const tag = (params.get('para') || '').trim().slice(0, 30);
+    return {
+      tag,
+      line: `${tag ? 'link: ' + tag : '⚠️ link SIN etiqueta'} · ${os} · ${browser} · ${scr} · ${lang}` +
+            ` · ${isNew ? 'dispositivo NUEVO' : 'ya había entrado'} (id ${vid}, visita ${visits})`
+    };
+  }
+  const visitor = describeVisitor();
+
+  // mail = true -> además del aviso push, manda un correo de respaldo (solo eventos importantes)
+  function notify(message, title = 'Sorry 🐾', tags = ['paw_prints'], priority = 3, mail = false) {
+    if (notifyOff) return;
+    const full = `${message}\n— ${visitor.line}`;
+    const fullTitle = visitor.tag ? title : `❓ ${title}`;
+    try {
+      fetch('https://ntfy.sh/', {
+        method: 'POST',
+        mode: 'no-cors',
+        keepalive: true,
+        body: JSON.stringify({ topic: NTFY_TOPIC, title: fullTitle, message: full, tags, priority })
+      }).catch(() => {});
+    } catch (e) { /* si falla el aviso, la página sigue normal */ }
+
+    if (mail && GMAIL_URL) {
+      try {
+        // GET con parámetros: es lo más confiable con Apps Script desde otra página
+        const q = new URLSearchParams({ key: GMAIL_KEY, subject: fullTitle, body: full });
+        fetch(`${GMAIL_URL}?${q.toString()}`, { method: 'GET', mode: 'no-cors' }).catch(() => {});
+      } catch (e) {}
+    }
+  }
+  // Aviso apenas abre el link (una vez por sesión del navegador)
+  try {
+    if (!sessionStorage.getItem('sorry_seen')) {
+      sessionStorage.setItem('sorry_seen', '1');
+      notify('Abrió el link 👀', 'Ya abrió el link 💌', ['love_letter'], 4, true);
+    }
+  } catch (e) {}
+  let openedNotified = false;
+
   const card = $('card');
   const stepIndicator = $('step-indicator');
   const tunBadge = $('tun-badge');
@@ -77,6 +164,10 @@
 
   $('btn-to-scene-2').addEventListener('click', () => {
     finishType();
+    if (!openedNotified) {
+      openedNotified = true;
+      notify('Pasó la intro: le dio a "¿Quién es?" 👀', 'Siguió leyendo 💌', ['eyes']);
+    }
     showScene(1, 'Viñeta 2 / 4');
     card.classList.add('shake');
     tunBadge.classList.add('show');
@@ -135,6 +226,8 @@
 
   function moveButtonSafely() {
     btnNo.textContent = dodgeLabels[dodgeCount++ % dodgeLabels.length];
+    if (dodgeCount === 1) notify('Ya está persiguiendo el botón "No" 😂', 'Sigue diciendo que no...', ['joy']);
+    else if (dodgeCount % 5 === 0) notify(`Lleva ${dodgeCount} intentos persiguiendo el "No" 🏃‍♀️💨`, 'Sigue intentando 😂', ['running']);
     btnNo.style.position = 'absolute';
 
     const w = btnNo.offsetWidth;
@@ -192,6 +285,7 @@
 
       moodText.textContent = stage.text;
       btnNo.textContent = stage.noLabel;
+      notify(`Le dio "No" (${noCount + 1}/${noStages.length}) 😭`, 'Dijo que no...', ['cry']);
 
       btnYes.style.transform = `scale(${1 + (noCount + 1) * 0.12})`;
       btnNo.style.transform = `scale(${1 - (noCount + 1) * 0.1})`;
@@ -219,7 +313,6 @@
 
   /* ---------- Corazones y confeti ---------- */
   function spawnHearts() {
-    if (reduceMotion) return;
     const emojis = ['❤️', '💖', '🐾', '🍫', '✨'];
     for (let i = 0; i < 26; i++) {
       setTimeout(() => {
@@ -235,7 +328,6 @@
   }
 
   function confetti() {
-    if (reduceMotion) return;
     const c = document.createElement('canvas');
     c.className = 'confetti';
     c.width = window.innerWidth;
@@ -369,6 +461,7 @@
   function reveal() {
     if (revealed) return;
     revealed = true;
+    notify('Rascó el vale y descubrió el rol de chocolate 🍫', 'Ya vio su premio', ['chocolate_bar']);
     scratch.classList.add('gone');
     scratchHint.classList.add('hidden');
     btnReveal.classList.add('hidden');
@@ -401,6 +494,12 @@
 
   /* ---------- "Sí" y reinicio ---------- */
   btnYes.addEventListener('click', () => {
+    notify(
+      noCount || dodgeCount
+        ? `¡Le dio a "Sí, te perdono"! 💚 (antes intentó el "No" ${noCount + dodgeCount} veces 😂)`
+        : '¡Le dio a "Sí, te perdono" a la primera! 💚',
+      '¡TE PERDONÓ! 🎉', ['tada', 'green_heart'], 5, true
+    );
     btnNo.style.display = 'none';
     showScene(3, '¡Final Feliz! ❤️');
     spawnHearts();
