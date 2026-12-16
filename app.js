@@ -5,6 +5,42 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const buzz = (pattern) => { try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) {} };
 
+  /* ---------- Avisos a tu celular (ntfy.sh) ----------
+     1) Instala la app "ntfy" en tu cel (Android / iPhone).
+     2) Toca "+" y suscríbete a este mismo tema (tal cual, en minúsculas).
+     Para probar tú sin que te llegue aviso, abre la página con ?nonotify al final. */
+  const NTFY_TOPIC = 'sorry-gamal-a9a831a36e501c2e';
+  // Respaldo por Gmail: pega aquí la URL de tu Apps Script (termina en /exec). Si está vacío, no se usa.
+  const GMAIL_URL = 'https://script.google.com/macros/s/AKfycbwkElsJXWr_c5qWgQpqjmTE8Qvi6-mBxpPeyUQ8Pr2pW5yGgf8F_vZ1epcApIiDwLmF/exec';
+  const GMAIL_KEY = 'sorry-key-4f7c1e92';
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const notifyOff = location.search.includes('nonotify') || (isLocal && !location.search.includes('notify'));
+
+  // mail = true -> además del aviso push, manda un correo de respaldo (solo para los eventos importantes)
+  function notify(message, title = 'Sorry 🐾', tags = ['paw_prints'], priority = 3, mail = false) {
+    if (notifyOff) return;
+    try {
+      fetch('https://ntfy.sh/', {
+        method: 'POST',
+        mode: 'no-cors',
+        keepalive: true,
+        body: JSON.stringify({ topic: NTFY_TOPIC, title, message, tags, priority })
+      }).catch(() => {});
+    } catch (e) { /* si falla el aviso, la página sigue normal */ }
+
+    if (mail && GMAIL_URL) {
+      try {
+        fetch(GMAIL_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          keepalive: true,
+          body: JSON.stringify({ key: GMAIL_KEY, subject: title, body: message })
+        }).catch(() => {});
+      } catch (e) {}
+    }
+  }
+  let openedNotified = false;
+
   const card = $('card');
   const stepIndicator = $('step-indicator');
   const tunBadge = $('tun-badge');
@@ -77,6 +113,10 @@
 
   $('btn-to-scene-2').addEventListener('click', () => {
     finishType();
+    if (!openedNotified) {
+      openedNotified = true;
+      notify('Abrió la carta y le dio a "¿Quién es?" 👀', 'Ya abrió el link 💌', ['love_letter'], 3, true);
+    }
     showScene(1, 'Viñeta 2 / 4');
     card.classList.add('shake');
     tunBadge.classList.add('show');
@@ -120,7 +160,7 @@
 
   const noStages = [
     { img: 'img/3-triste.webp', alt: 'Snoopy triste y pensativo',
-      text: 'Ey, por favor, piénsalo bien... Me puse triste 😢', noLabel: '¿Segura?' },
+      text: 'Ey, por favor, piénsalo bien... Mira cómo se puso Snoopy de triste 😢', noLabel: '¿Segura?' },
     { img: 'img/4-suplicando.webp', alt: 'Snoopy suplicando con Woodstock',
       text: 'Dice que te quiere muchísimo y prometió portarse súper bien. ¡Por favooor! 🥺', noLabel: 'Piénsalo bien...' },
     { img: 'img/5-flor.webp', alt: 'Snoopy ofreciendo una flor',
@@ -135,6 +175,8 @@
 
   function moveButtonSafely() {
     btnNo.textContent = dodgeLabels[dodgeCount++ % dodgeLabels.length];
+    if (dodgeCount === 1) notify('Ya está persiguiendo el botón "No" 😂', 'Sigue diciendo que no...', ['joy']);
+    else if (dodgeCount % 5 === 0) notify(`Lleva ${dodgeCount} intentos persiguiendo el "No" 🏃‍♀️💨`, 'Sigue intentando 😂', ['running']);
     btnNo.style.position = 'absolute';
 
     const w = btnNo.offsetWidth;
@@ -192,6 +234,7 @@
 
       moodText.textContent = stage.text;
       btnNo.textContent = stage.noLabel;
+      notify(`Le dio "No" (${noCount + 1}/${noStages.length}) 😭`, 'Dijo que no...', ['cry']);
 
       btnYes.style.transform = `scale(${1 + (noCount + 1) * 0.12})`;
       btnNo.style.transform = `scale(${1 - (noCount + 1) * 0.1})`;
@@ -219,7 +262,6 @@
 
   /* ---------- Corazones y confeti ---------- */
   function spawnHearts() {
-    if (reduceMotion) return;
     const emojis = ['❤️', '💖', '🐾', '🍫', '✨'];
     for (let i = 0; i < 26; i++) {
       setTimeout(() => {
@@ -235,7 +277,6 @@
   }
 
   function confetti() {
-    if (reduceMotion) return;
     const c = document.createElement('canvas');
     c.className = 'confetti';
     c.width = window.innerWidth;
@@ -369,6 +410,7 @@
   function reveal() {
     if (revealed) return;
     revealed = true;
+    notify('Rascó el vale y descubrió el rol de chocolate 🍫', 'Ya vio su premio', ['chocolate_bar']);
     scratch.classList.add('gone');
     scratchHint.classList.add('hidden');
     btnReveal.classList.add('hidden');
@@ -401,6 +443,12 @@
 
   /* ---------- "Sí" y reinicio ---------- */
   btnYes.addEventListener('click', () => {
+    notify(
+      noCount || dodgeCount
+        ? `¡Le dio a "Sí, te perdono"! 💚 (antes intentó el "No" ${noCount + dodgeCount} veces 😂)`
+        : '¡Le dio a "Sí, te perdono" a la primera! 💚',
+      '¡TE PERDONÓ! 🎉', ['tada', 'green_heart'], 5, true
+    );
     btnNo.style.display = 'none';
     showScene(3, '¡Final Feliz! ❤️');
     spawnHearts();
