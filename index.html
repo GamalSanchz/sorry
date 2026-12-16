@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Para ti 🐾</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <main class="comic-card" id="card">
+    <div class="comic-header">
+      <span>Edición Especial 🐾</span>
+      <span id="step-indicator">Viñeta 1 / 4</span>
+    </div>
+
+    <div class="onomatopoeia" id="tun-badge">¡TUN!</div>
+
+    <!-- ESCENA 1: SUSPENSO -->
+    <section id="scene-1" class="scene scene-intro">
+      <div class="speech-box speech-intro">
+        <p id="typewriter-text"></p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btn-to-scene-2">¿Quién es? 👀</button>
+      </div>
+    </section>
+
+    <!-- ESCENA 2: APARICIÓN ¡TUN! -->
+    <section id="scene-2" class="scene hidden">
+      <div class="illustration-wrap">
+        <img src="img/1-carta.png" alt="Snoopy contento entregando una carta" class="snoopy-img pop-in" />
+      </div>
+      <div class="speech-box">
+        <p>¡Hola! Me mandaron a entregarte esto. Dice que lo siente mucho y que por nada del mundo quería hacerte sentir mal.</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btn-to-scene-3">Abrir la carta 💌</button>
+      </div>
+    </section>
+
+    <!-- ESCENA 3: PREGUNTA Y CAMBIOS DE ÁNIMO DE SNOOPY -->
+    <section id="scene-3" class="scene hidden">
+      <div class="illustration-wrap">
+        <img src="img/2-regalo.png" alt="Snoopy ilusionado con un regalo" class="snoopy-img pop-in" id="snoopy-mood-img" />
+      </div>
+      <div class="speech-box">
+        <p class="letter-note" id="mood-text">
+          Perdón por haberme equivocado, mi chiquistriquis. Eres lo más bonito que tengo y solo quiero verte sonreír.
+        </p>
+        <p class="big-question" id="question-text">¿Lo perdonas?</p>
+      </div>
+      <div class="actions" id="decision-actions">
+        <button class="btn btn-yes" id="btn-yes">Sí, te perdono 💚</button>
+        <button class="btn btn-no" id="btn-no">No</button>
+      </div>
+    </section>
+
+    <!-- ESCENA 4: FINAL FELIZ Y VALE CHOCOLATOSO -->
+    <section id="scene-4" class="scene hidden">
+      <div class="illustration-wrap">
+        <img src="img/6-final.png" alt="Snoopy abrazando un corazón gigante" class="snoopy-img pop-in" />
+      </div>
+      <div class="speech-box">
+        <p><strong>¡Sabía que dirías que sí!</strong> Gracias por ser tan increíble. Te quiere mucho y promete mejorar. 🐾❤️</p>
+      </div>
+
+      <button class="btn btn-choco" id="btn-claim">🍫 Reclamar tu recompensa</button>
+
+      <div class="voucher-box" id="voucher-box">
+        <div class="voucher-title">🎟️ Vale oficial por:</div>
+        <div class="voucher-detail">Un rol de chocolate en El Horno de la Abuela (o lo más chocolatoso que tú quieras) 🥐🍫</div>
+      </div>
+
+      <button class="btn btn-restart" id="btn-restart">Volver a leer ↺</button>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
