@@ -26,16 +26,41 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
   overflow-x: hidden;
+  position: relative;
+}
+
+/* Fondo flotante */
+.bg-float {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.bg-float span {
+  position: absolute;
+  bottom: -40px;
+  opacity: 0.35;
+  animation: floatUp linear infinite;
+}
+@keyframes floatUp {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
+  10%  { opacity: 0.35; }
+  90%  { opacity: 0.35; }
+  100% { transform: translateY(-112dvh) rotate(40deg); opacity: 0; }
 }
 
 .comic-card {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 410px;
   min-height: 500px;
-  background: var(--bg-card);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 209, 102, 0.22) 0, transparent 38%),
+    var(--bg-card);
   border: 3.5px solid var(--ink);
   border-radius: 18px;
   box-shadow: 7px 7px 0px var(--ink);
@@ -46,7 +71,6 @@ body {
   justify-content: space-between;
   text-align: center;
   overflow: hidden;
-  transition: transform 0.2s ease;
 }
 
 .comic-header {
@@ -60,12 +84,39 @@ body {
   text-transform: uppercase;
   border-bottom: 2px dashed #ccc3b3;
   padding-bottom: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   color: #6b6356;
+}
+
+/* Puntos de progreso */
+.dots {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: #fff;
+  transition: background-color 0.3s ease, transform 0.3s ease;
+}
+.dots i.on {
+  background: var(--accent-yellow);
+  transform: scale(1.15);
 }
 
 .scene {
   width: 100%;
+}
+
+.scene-enter {
+  animation: sceneIn 0.4s ease backwards; /* sin "forwards": un transform residual rompe el botón absoluto */
+}
+@keyframes sceneIn {
+  from { opacity: 0; transform: translateX(22px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
 
 .scene-intro {
@@ -74,12 +125,21 @@ body {
 
 .speech-intro {
   margin-bottom: 24px;
+  cursor: pointer;
 }
+
+/* Cursor parpadeante mientras escribe */
+.typing::after {
+  content: '▍';
+  margin-left: 1px;
+  animation: blink 0.8s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
 
 /* Onomatopeya ¡TUN! */
 .onomatopoeia {
   position: absolute;
-  top: 48px;
+  top: 62px;
   right: 18px;
   background: var(--accent-yellow);
   border: 3px solid var(--ink);
@@ -99,8 +159,8 @@ body {
 }
 
 @keyframes comicBurst {
-  0% { transform: rotate(12deg) scale(0); opacity: 0; }
-  55% { transform: rotate(-8deg) scale(1.2); opacity: 1; }
+  0%   { transform: rotate(12deg) scale(0); opacity: 0; }
+  55%  { transform: rotate(-8deg) scale(1.2); opacity: 1; }
   100% { transform: rotate(8deg) scale(1); opacity: 1; }
 }
 
@@ -112,6 +172,11 @@ body {
   align-items: center;
   justify-content: center;
   margin: 4px 0;
+  animation: idleFloat 3.4s ease-in-out infinite;
+}
+@keyframes idleFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
 }
 
 .snoopy-img {
@@ -120,32 +185,56 @@ body {
   width: auto;
   height: auto;
   object-fit: contain;
-  mix-blend-mode: multiply;
   user-select: none;
+  -webkit-user-drag: none;
+  cursor: pointer;
 }
 
 .pop-in {
   animation: popIn 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
-
 @keyframes popIn {
-  0% { transform: scale(0.3) translateY(25px); opacity: 0; }
-  70% { transform: scale(1.06) translateY(-4px); opacity: 1; }
+  0%   { transform: scale(0.3) translateY(25px); opacity: 0; }
+  70%  { transform: scale(1.06) translateY(-4px); opacity: 1; }
   100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.wiggle {
+  animation: wiggle 0.5s ease;
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0) scale(1); }
+  20% { transform: rotate(-7deg) scale(1.05); }
+  40% { transform: rotate(6deg) scale(1.05); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(3deg); }
 }
 
 .shake {
   animation: cardShake 0.35s ease;
 }
-
 @keyframes cardShake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-6px) rotate(-0.8deg); }
   75% { transform: translateX(6px) rotate(0.8deg); }
 }
 
-/* Globo de diálogo */
+/* Emoji que sale al tocar a Snoopy */
+.fx-pop {
+  position: fixed;
+  z-index: 30;
+  font-size: 1.5rem;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: popUp 0.9s ease-out forwards;
+}
+@keyframes popUp {
+  to { transform: translate(-50%, -140%) scale(1.5); opacity: 0; }
+}
+
+/* Globo de diálogo con colita de cómic */
 .speech-box {
+  position: relative;
   background: #ffffff;
   border: 2.5px solid var(--ink);
   border-radius: 14px;
@@ -154,7 +243,27 @@ body {
   font-size: 1.22rem;
   line-height: 1.35;
   box-shadow: 3px 3px 0 rgba(26, 26, 26, 0.12);
-  margin: 8px 0 14px;
+  margin: 16px 0 14px;
+}
+.speech-box:not(.speech-intro)::before,
+.speech-box:not(.speech-intro)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  border-style: solid;
+  border-color: transparent;
+}
+.speech-box:not(.speech-intro)::before {
+  top: -15px;
+  margin-left: -11px;
+  border-width: 0 11px 14px 11px;
+  border-bottom-color: var(--ink);
+}
+.speech-box:not(.speech-intro)::after {
+  top: -10px;
+  margin-left: -8px;
+  border-width: 0 8px 11px 8px;
+  border-bottom-color: #ffffff;
 }
 
 .letter-note {
@@ -168,6 +277,12 @@ body {
   font-size: 1.35rem;
   color: var(--accent-red);
   margin-top: 6px;
+}
+
+.tap-hint {
+  font-size: 0.9rem;
+  color: #8a8172;
+  margin: -6px 0 10px;
 }
 
 /* Botones */
@@ -209,33 +324,53 @@ body {
   color: #ffffff;
   text-shadow: 1px 1px 0 var(--ink);
   z-index: 3;
+  animation: yesGlow 1.8s ease-in-out infinite;
+}
+@keyframes yesGlow {
+  0%, 100% { box-shadow: 4px 4px 0 var(--ink), 0 0 0 0 rgba(82, 183, 136, 0.55); }
+  50%      { box-shadow: 4px 4px 0 var(--ink), 0 0 0 9px rgba(82, 183, 136, 0); }
 }
 
 .btn-no {
   background: #f1ede4;
   color: var(--ink);
-  z-index: 4;
+  z-index: 2; /* siempre por debajo del "Sí" */
   transition: left 0.22s cubic-bezier(0.22, 1.35, 0.36, 1),
               top 0.22s cubic-bezier(0.22, 1.35, 0.36, 1),
               transform 0.15s ease;
 }
 
-/* Vale chocolatoso */
+/* Vale tipo ticket + rascadito */
+.voucher-wrap {
+  position: relative;
+  width: 100%;
+  margin-top: 10px;
+}
+
 .voucher-box {
-  display: none;
+  position: relative;
   width: 100%;
   background: var(--choco-light);
   border: 3px dashed var(--choco);
   border-radius: 14px;
   padding: 14px;
-  margin-top: 10px;
   color: var(--choco);
-  animation: popIn 0.45s ease forwards;
 }
-
-.voucher-box.visible {
-  display: block;
+/* Muescas del ticket */
+.voucher-box::before,
+.voucher-box::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  background: var(--bg-card);
+  border: 3px dashed var(--choco);
+  border-radius: 50%;
 }
+.voucher-box::before { left: -13px; }
+.voucher-box::after  { right: -13px; }
 
 .voucher-title {
   font-family: 'Comic Neue', cursive;
@@ -250,12 +385,53 @@ body {
   font-weight: bold;
 }
 
-.btn-choco {
-  background: var(--choco);
-  color: #fffdf7;
-  margin-top: 6px;
+.voucher-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 2px dashed rgba(74, 44, 42, 0.35);
+  font-family: 'Comic Neue', cursive;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
 }
 
+.scratch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  touch-action: none; /* no hacer scroll mientras rasca */
+  cursor: grab;
+  transition: opacity 0.7s ease;
+}
+.scratch.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scratch-hint {
+  font-size: 1rem;
+  color: #6b6356;
+  margin-top: 10px;
+}
+
+.capture-hint {
+  display: none;
+  font-size: 1.05rem;
+  color: var(--choco);
+  margin-top: 12px;
+}
+.capture-hint.visible {
+  display: block;
+  animation: popIn 0.45s ease both;
+}
+
+.btn-reveal,
 .btn-restart {
   background: transparent;
   border: none;
@@ -263,11 +439,12 @@ body {
   text-decoration: underline;
   font-size: 0.98rem;
   color: #6b6356;
-  margin-top: 10px;
+  margin-top: 6px;
   padding: 6px 10px;
 }
+.btn-restart { margin-top: 10px; }
 
-/* Corazones */
+/* Corazones y confeti */
 .heart-particle {
   position: fixed;
   top: -30px;
@@ -276,7 +453,6 @@ body {
   z-index: 20;
   animation: fallDown linear forwards;
 }
-
 @keyframes fallDown {
   to {
     transform: translateY(108dvh) rotate(360deg);
@@ -284,6 +460,24 @@ body {
   }
 }
 
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: 25;
+}
+
 .hidden {
   display: none !important;
+}
+
+/* Respeta a quien tiene las animaciones desactivadas */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

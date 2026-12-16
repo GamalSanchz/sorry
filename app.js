@@ -1,173 +1,428 @@
-const card = document.getElementById('card');
-const stepIndicator = document.getElementById('step-indicator');
-const tunBadge = document.getElementById('tun-badge');
+(() => {
+  'use strict';
 
-const scene1 = document.getElementById('scene-1');
-const scene2 = document.getElementById('scene-2');
-const scene3 = document.getElementById('scene-3');
-const scene4 = document.getElementById('scene-4');
+  const $ = (id) => document.getElementById(id);
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const buzz = (pattern) => { try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) {} };
 
-const introMsg = "Me cuesta un poco decirte esto con palabras, así que traje a alguien para que lo diga por mí...";
-const typewriterEl = document.getElementById('typewriter-text');
-let charIdx = 0;
+  const card = $('card');
+  const stepIndicator = $('step-indicator');
+  const tunBadge = $('tun-badge');
+  const dots = Array.from($('dots').children);
+  const scenes = [$('scene-1'), $('scene-2'), $('scene-3'), $('scene-4')];
 
-function typeWriter() {
-  if (charIdx < introMsg.length) {
-    typewriterEl.textContent += introMsg.charAt(charIdx);
-    charIdx++;
-    setTimeout(typeWriter, 32);
+  // Precarga de imágenes para que los cambios de ánimo sean instantáneos
+  ['1-carta', '2-regalo', '3-triste', '4-suplicando', '5-flor', '6-final']
+    .forEach((n) => { new Image().src = `img/${n}.webp`; });
+
+  /* ---------- Fondo flotante (patitas, corazones...) ---------- */
+  (function buildBackground() {
+    if (reduceMotion) return;
+    const bg = $('bg-float');
+    const items = ['🐾', '💛', '✨', '🍫', '🐾', '💖'];
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement('span');
+      s.textContent = items[i % items.length];
+      s.style.left = Math.random() * 100 + 'vw';
+      s.style.fontSize = (14 + Math.random() * 18) + 'px';
+      s.style.animationDuration = (16 + Math.random() * 14) + 's';
+      s.style.animationDelay = (-Math.random() * 30) + 's';
+      bg.appendChild(s);
+    }
+  })();
+
+  /* ---------- Escena 1: máquina de escribir (toca para saltar) ---------- */
+  const introMsg = 'Me cuesta un poco decirte esto con palabras, así que traje a alguien para que lo diga por mí...';
+  const typewriterEl = $('typewriter-text');
+  let typeTimer = null;
+  let typing = false;
+
+  function finishType() {
+    clearTimeout(typeTimer);
+    typewriterEl.textContent = introMsg;
+    typewriterEl.classList.remove('typing');
+    typing = false;
   }
-}
 
-function restartTypewriter() {
-  typewriterEl.textContent = '';
-  charIdx = 0;
-  typeWriter();
-}
-
-typeWriter();
-
-function showScene(target, label) {
-  [scene1, scene2, scene3, scene4].forEach(s => s.classList.add('hidden'));
-  target.classList.remove('hidden');
-  stepIndicator.textContent = label;
-}
-
-document.getElementById('btn-to-scene-2').addEventListener('click', () => {
-  showScene(scene2, 'Viñeta 2 / 4');
-  card.classList.add('shake');
-  tunBadge.classList.add('show');
-  setTimeout(() => card.classList.remove('shake'), 400);
-});
-
-document.getElementById('btn-to-scene-3').addEventListener('click', () => {
-  tunBadge.classList.remove('show');
-  showScene(scene3, 'Viñeta 3 / 4');
-});
-
-const btnYes = document.getElementById('btn-yes');
-const btnNo = document.getElementById('btn-no');
-const moodImg = document.getElementById('snoopy-mood-img');
-const moodText = document.getElementById('mood-text');
-
-const initialMoodText = 'Perdón por haberme equivocado, mi chiquistriquis. Eres lo más bonito que tengo y solo quiero verte sonreír.';
-
-// Cambios progresivos de estado de Snoopy al pulsar "No"
-const noStages = [
-  {
-    img: 'img/3-triste.png',
-    alt: 'Snoopy triste y pensativo',
-    text: 'Ey, por favor, piénsalo bien... Mira cómo se puso Snoopy de triste 😢',
-    noLabel: '¿Segura?'
-  },
-  {
-    img: 'img/4-suplicando.png',
-    alt: 'Snoopy suplicando con Woodstock',
-    text: 'Dice que te quiere muchísimo y prometió portarse súper bien. ¡Por favooor! 🥺',
-    noLabel: 'Piénsalo bien...'
-  },
-  {
-    img: 'img/5-flor.png',
-    alt: 'Snoopy ofreciendo una flor',
-    text: '¿Ni siquiera por esta florcita? Dale otra oportunidad, ándale... 🌼',
-    noLabel: 'Última oportunidad'
+  function startType() {
+    clearTimeout(typeTimer);
+    typewriterEl.textContent = '';
+    typewriterEl.classList.add('typing');
+    typing = true;
+    let i = 0;
+    (function step() {
+      if (i < introMsg.length) {
+        typewriterEl.textContent += introMsg.charAt(i++);
+        typeTimer = setTimeout(step, 32);
+      } else {
+        finishType();
+      }
+    })();
   }
-];
 
-let noCount = 0;
+  $('intro-box').addEventListener('click', () => { if (typing) finishType(); });
+  startType();
 
-function moveButtonSafely() {
-  btnNo.style.position = 'absolute';
-  const cardRect = card.getBoundingClientRect();
-  const btnRect = btnNo.getBoundingClientRect();
+  /* ---------- Navegación entre escenas ---------- */
+  function showScene(index, label) {
+    scenes.forEach((s) => s.classList.add('hidden'));
+    const target = scenes[index];
+    target.classList.remove('hidden');
+    target.classList.remove('scene-enter');
+    void target.offsetWidth;
+    target.classList.add('scene-enter');
+    stepIndicator.textContent = label;
+    dots.forEach((d, i) => d.classList.toggle('on', i <= index));
+  }
 
-  const padding = 16;
-  const maxX = Math.max(padding, cardRect.width - btnRect.width - padding);
-  const maxY = Math.max(60, cardRect.height - btnRect.height - padding);
-
-  const randomX = Math.floor(Math.random() * (maxX - padding)) + padding;
-  const randomY = Math.floor(Math.random() * (maxY - 60)) + 60;
-
-  btnNo.style.left = randomX + 'px';
-  btnNo.style.top = randomY + 'px';
-}
-
-btnNo.addEventListener('click', (e) => {
-  e.preventDefault();
-
-  if (noCount < noStages.length) {
-    const stage = noStages[noCount];
-    moodImg.src = stage.img;
-    moodImg.alt = stage.alt;
-    moodImg.classList.remove('pop-in');
-    void moodImg.offsetWidth;
-    moodImg.classList.add('pop-in');
-
-    moodText.textContent = stage.text;
-    btnNo.textContent = stage.noLabel;
-
-    const yesScale = 1 + (noCount + 1) * 0.12;
-    const noScale = 1 - (noCount + 1) * 0.1;
-    btnYes.style.transform = `scale(${yesScale})`;
-    btnNo.style.transform = `scale(${noScale})`;
-
+  $('btn-to-scene-2').addEventListener('click', () => {
+    finishType();
+    showScene(1, 'Viñeta 2 / 4');
     card.classList.add('shake');
-    setTimeout(() => card.classList.remove('shake'), 350);
-    noCount++;
-  } else {
-    btnNo.textContent = '¡Nop, por acá! 💨';
-    moveButtonSafely();
-  }
-});
+    tunBadge.classList.add('show');
+    buzz(40);
+    setTimeout(() => card.classList.remove('shake'), 400);
+  });
 
-btnNo.addEventListener('touchstart', (e) => {
-  if (noCount >= noStages.length) {
+  $('btn-to-scene-3').addEventListener('click', () => {
+    tunBadge.classList.remove('show');
+    showScene(2, 'Viñeta 3 / 4');
+  });
+
+  /* ---------- Efectos: emoji flotante al tocar a Snoopy ---------- */
+  function floatEmoji(x, y) {
+    const e = document.createElement('div');
+    e.className = 'fx-pop';
+    e.textContent = ['💛', '🐾', '✨', '💖'][Math.floor(Math.random() * 4)];
+    e.style.left = x + 'px';
+    e.style.top = y + 'px';
+    document.body.appendChild(e);
+    setTimeout(() => e.remove(), 900);
+  }
+
+  card.addEventListener('pointerdown', (ev) => {
+    const img = ev.target.closest('.snoopy-img');
+    if (!img) return;
+    img.classList.remove('pop-in', 'wiggle');
+    void img.offsetWidth;
+    img.classList.add('wiggle');
+    img.addEventListener('animationend', () => img.classList.remove('wiggle'), { once: true });
+    floatEmoji(ev.clientX, ev.clientY);
+    buzz(12);
+  });
+
+  /* ---------- Escena 3: el botón "No" ---------- */
+  const btnYes = $('btn-yes');
+  const btnNo = $('btn-no');
+  const moodImg = $('snoopy-mood-img');
+  const moodText = $('mood-text');
+  const initialMoodText = moodText.textContent.trim();
+
+  const noStages = [
+    { img: 'img/3-triste.webp', alt: 'Snoopy triste y pensativo',
+      text: 'Ey, por favor, piénsalo bien... Mira cómo se puso Snoopy de triste 😢', noLabel: '¿Segura?' },
+    { img: 'img/4-suplicando.webp', alt: 'Snoopy suplicando con Woodstock',
+      text: 'Dice que te quiere muchísimo y prometió portarse súper bien. ¡Por favooor! 🥺', noLabel: 'Piénsalo bien...' },
+    { img: 'img/5-flor.webp', alt: 'Snoopy ofreciendo una flor',
+      text: '¿Ni siquiera por esta florcita? Dale otra oportunidad, ándale... 🌼', noLabel: 'Última oportunidad' }
+  ];
+  const dodgeLabels = ['¡Nop, por acá! 💨', '¡Casi! 😜', '¡Muy lento! 🐢', 'Jiji, ni lo intentes 😏', '¡Fallaste! 🎯'];
+
+  let noCount = 0;
+  let dodgeCount = 0;
+
+  const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  function moveButtonSafely() {
+    btnNo.textContent = dodgeLabels[dodgeCount++ % dodgeLabels.length];
+    btnNo.style.position = 'absolute';
+
+    const w = btnNo.offsetWidth;
+    const h = btnNo.offsetHeight;
+    const pad = 14;
+    const minY = 70; // debajo del encabezado
+    const maxX = Math.max(pad, card.clientWidth - w - pad);
+    const maxY = Math.max(minY, card.clientHeight - h - pad);
+
+    // Zona del botón "Sí" (con margen) para no taparlo nunca
+    const cardRect = card.getBoundingClientRect();
+    const y = btnYes.getBoundingClientRect();
+    const yes = {
+      x: y.left - cardRect.left - card.clientLeft - 12,
+      y: y.top - cardRect.top - card.clientTop - 12,
+      w: y.width + 24,
+      h: y.height + 24
+    };
+
+    // Tampoco tapar el texto del globo (la pregunta tiene que poder leerse)
+    const s = card.querySelector('#scene-3 .speech-box').getBoundingClientRect();
+    const text = {
+      x: s.left - cardRect.left - card.clientLeft - 6,
+      y: s.top - cardRect.top - card.clientTop - 6,
+      w: s.width + 12,
+      h: s.height + 12
+    };
+
+    let best = null;
+    for (let i = 0; i < 60; i++) {
+      const c = {
+        x: pad + Math.random() * (maxX - pad),
+        y: minY + Math.random() * (maxY - minY),
+        w, h
+      };
+      if (!overlaps(c, yes) && !overlaps(c, text)) { best = c; break; }
+    }
+    if (!best) best = { x: pad, y: minY }; // emergencia: sobre la ilustración
+
+    btnNo.style.left = Math.round(best.x) + 'px';
+    btnNo.style.top = Math.round(best.y) + 'px';
+    buzz(15);
+  }
+
+  btnNo.addEventListener('click', (e) => {
     e.preventDefault();
-    moveButtonSafely();
+
+    if (noCount < noStages.length) {
+      const stage = noStages[noCount];
+      moodImg.src = stage.img;
+      moodImg.alt = stage.alt;
+      moodImg.classList.remove('pop-in', 'wiggle');
+      void moodImg.offsetWidth;
+      moodImg.classList.add('pop-in');
+
+      moodText.textContent = stage.text;
+      btnNo.textContent = stage.noLabel;
+
+      btnYes.style.transform = `scale(${1 + (noCount + 1) * 0.12})`;
+      btnNo.style.transform = `scale(${1 - (noCount + 1) * 0.1})`;
+
+      card.classList.add('shake');
+      setTimeout(() => card.classList.remove('shake'), 350);
+      buzz(35);
+      noCount++;
+    } else {
+      moveButtonSafely();
+    }
+  });
+
+  // Ya sin intentos: en computadora el botón huye al acercar el mouse
+  btnNo.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse' && noCount >= noStages.length) moveButtonSafely();
+  });
+  // En celular huye en cuanto lo tocan
+  btnNo.addEventListener('touchstart', (e) => {
+    if (noCount >= noStages.length) {
+      e.preventDefault();
+      moveButtonSafely();
+    }
+  }, { passive: false });
+
+  /* ---------- Corazones y confeti ---------- */
+  function spawnHearts() {
+    if (reduceMotion) return;
+    const emojis = ['❤️', '💖', '🐾', '🍫', '✨'];
+    for (let i = 0; i < 26; i++) {
+      setTimeout(() => {
+        const heart = document.createElement('div');
+        heart.className = 'heart-particle';
+        heart.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+        heart.style.left = Math.random() * 94 + 'vw';
+        heart.style.animationDuration = (Math.random() * 2 + 2.4) + 's';
+        document.body.appendChild(heart);
+        setTimeout(() => heart.remove(), 4500);
+      }, i * 110);
+    }
   }
-}, { passive: false });
 
-function spawnHearts() {
-  const emojis = ['❤️', '💖', '🐾', '🍫', '✨'];
-  for (let i = 0; i < 26; i++) {
-    setTimeout(() => {
-      const heart = document.createElement('div');
-      heart.className = 'heart-particle';
-      heart.textContent = emojis[Math.floor(Math.random() * emojis.length)];
-      heart.style.left = Math.random() * 94 + 'vw';
-      heart.style.animationDuration = (Math.random() * 2 + 2.4) + 's';
-      document.body.appendChild(heart);
-      setTimeout(() => heart.remove(), 4500);
-    }, i * 110);
+  function confetti() {
+    if (reduceMotion) return;
+    const c = document.createElement('canvas');
+    c.className = 'confetti';
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    document.body.appendChild(c);
+    const ctx = c.getContext('2d');
+    const colors = ['#e63946', '#ffd166', '#52b788', '#4a2c2a', '#ffffff', '#f4a261'];
+    const parts = Array.from({ length: 140 }, () => {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+      const sp = 7 + Math.random() * 9;
+      return {
+        x: c.width / 2, y: c.height * 0.55,
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+        s: 6 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
+        col: colors[Math.floor(Math.random() * colors.length)]
+      };
+    });
+    const t0 = performance.now();
+    (function frame(t) {
+      ctx.clearRect(0, 0, c.width, c.height);
+      parts.forEach((p) => {
+        p.vy += 0.28; p.vx *= 0.99;
+        p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save();
+        ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.col;
+        ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.6);
+        ctx.restore();
+      });
+      if (t - t0 < 3200) requestAnimationFrame(frame); else c.remove();
+    })(t0);
   }
-}
 
-btnYes.addEventListener('click', () => {
-  btnNo.style.display = 'none';
-  showScene(scene4, '¡Final Feliz! ❤️');
-  spawnHearts();
-});
+  /* ---------- Escena 4: vale rascable ---------- */
+  const wrap = $('voucher-wrap');
+  const scratch = $('scratch');
+  const sctx = scratch.getContext('2d', { willReadFrequently: true });
+  const scratchHint = $('scratch-hint');
+  const btnReveal = $('btn-reveal');
+  const captureHint = $('capture-hint');
+  let scratching = false;
+  let revealed = false;
+  let last = null;
+  let moves = 0;
 
-const btnClaim = document.getElementById('btn-claim');
-const voucherBox = document.getElementById('voucher-box');
-btnClaim.addEventListener('click', () => {
-  voucherBox.classList.add('visible');
-  btnClaim.classList.add('hidden');
-  spawnHearts();
-});
+  function fillVoucherMeta() {
+    const d = new Date();
+    $('voucher-date').textContent = d.toLocaleDateString('es-SV', { day: 'numeric', month: 'long', year: 'numeric' });
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    $('voucher-code').textContent = `N.º SNPY-${mm}${dd}`;
+  }
 
-document.getElementById('btn-restart').addEventListener('click', () => {
-  noCount = 0;
-  moodImg.src = 'img/2-regalo.png';
-  moodImg.alt = 'Snoopy ilusionado con un regalo';
-  moodText.textContent = initialMoodText;
-  btnYes.style.transform = 'scale(1)';
-  btnNo.style.display = 'inline-block';
-  btnNo.style.position = 'static';
-  btnNo.style.transform = 'scale(1)';
-  btnNo.textContent = 'No';
-  voucherBox.classList.remove('visible');
-  btnClaim.classList.remove('hidden');
-  showScene(scene1, 'Viñeta 1 / 4');
-  restartTypewriter();
-});
+  function initScratch() {
+    revealed = false;
+    scratch.classList.remove('gone');
+    scratchHint.classList.remove('hidden');
+    btnReveal.classList.remove('hidden');
+    captureHint.classList.remove('visible');
+    fillVoucherMeta();
+
+    const r = wrap.getBoundingClientRect();
+    if (!r.width) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    scratch.width = Math.round(r.width * dpr);
+    scratch.height = Math.round(r.height * dpr);
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sctx.globalCompositeOperation = 'source-over';
+
+    const g = sctx.createLinearGradient(0, 0, r.width, r.height);
+    g.addColorStop(0, '#8a5a45');
+    g.addColorStop(0.5, '#6b3f33');
+    g.addColorStop(1, '#4a2c2a');
+    sctx.fillStyle = g;
+    sctx.fillRect(0, 0, r.width, r.height);
+
+    // Textura de chocolate
+    for (let i = 0; i < 90; i++) {
+      sctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.08})`;
+      sctx.beginPath();
+      sctx.arc(Math.random() * r.width, Math.random() * r.height, 2 + Math.random() * 6, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    sctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    sctx.lineWidth = 2;
+    for (let x = 0; x <= r.width; x += r.width / 4) { sctx.beginPath(); sctx.moveTo(x, 0); sctx.lineTo(x, r.height); sctx.stroke(); }
+    for (let y = 0; y <= r.height; y += r.height / 2) { sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(r.width, y); sctx.stroke(); }
+
+    sctx.fillStyle = '#f8ede3';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.font = '700 22px "Comic Neue", cursive';
+    sctx.fillText('🍫 RASCA AQUÍ 🍫', r.width / 2, r.height / 2);
+  }
+
+  function scratchAt(e) {
+    const r = scratch.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    sctx.globalCompositeOperation = 'destination-out';
+    sctx.strokeStyle = '#000'; // opaco: con destination-out el alpha del trazo es lo que borra
+    sctx.lineWidth = 38;
+    sctx.lineCap = 'round';
+    sctx.lineJoin = 'round';
+    sctx.beginPath();
+    if (last) sctx.moveTo(last.x, last.y); else sctx.moveTo(x - 0.1, y);
+    sctx.lineTo(x, y);
+    sctx.stroke();
+    last = { x, y };
+    if (++moves % 6 === 0) checkReveal();
+  }
+
+  function clearedRatio() {
+    const { width, height } = scratch;
+    const data = sctx.getImageData(0, 0, width, height).data;
+    let total = 0, clear = 0;
+    const step = 8;
+    for (let y = 0; y < height; y += step) {
+      for (let x = 0; x < width; x += step) {
+        total++;
+        if (data[(y * width + x) * 4 + 3] < 40) clear++;
+      }
+    }
+    return total ? clear / total : 0;
+  }
+
+  function checkReveal() {
+    if (!revealed && clearedRatio() > 0.45) reveal();
+  }
+
+  function reveal() {
+    if (revealed) return;
+    revealed = true;
+    scratch.classList.add('gone');
+    scratchHint.classList.add('hidden');
+    btnReveal.classList.add('hidden');
+    captureHint.classList.add('visible');
+    confetti();
+    spawnHearts();
+    buzz([30, 40, 30]);
+  }
+
+  scratch.addEventListener('pointerdown', (e) => {
+    if (revealed) return;
+    scratching = true;
+    last = null;
+    scratch.setPointerCapture(e.pointerId);
+    scratchAt(e);
+  });
+  scratch.addEventListener('pointermove', (e) => { if (scratching && !revealed) scratchAt(e); });
+  const endScratch = () => { if (scratching) { scratching = false; last = null; checkReveal(); } };
+  scratch.addEventListener('pointerup', endScratch);
+  scratch.addEventListener('pointercancel', endScratch);
+  btnReveal.addEventListener('click', reveal);
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!scenes[3].classList.contains('hidden') && !revealed) initScratch();
+    }, 200);
+  });
+
+  /* ---------- "Sí" y reinicio ---------- */
+  btnYes.addEventListener('click', () => {
+    btnNo.style.display = 'none';
+    showScene(3, '¡Final Feliz! ❤️');
+    spawnHearts();
+    confetti();
+    buzz([20, 30, 20]);
+    requestAnimationFrame(initScratch);
+  });
+
+  $('btn-restart').addEventListener('click', () => {
+    noCount = 0;
+    dodgeCount = 0;
+    moodImg.src = 'img/2-regalo.webp';
+    moodImg.alt = 'Snoopy ilusionado con un regalo';
+    moodText.textContent = initialMoodText;
+    btnYes.style.transform = 'scale(1)';
+    btnNo.style.display = 'inline-block';
+    btnNo.style.position = 'static';
+    btnNo.style.left = '';
+    btnNo.style.top = '';
+    btnNo.style.transform = 'scale(1)';
+    btnNo.textContent = 'No';
+    showScene(0, 'Viñeta 1 / 4');
+    startType();
+  });
+})();
