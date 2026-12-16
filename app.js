@@ -120,7 +120,7 @@
 
   const noStages = [
     { img: 'img/3-triste.webp', alt: 'Snoopy triste y pensativo',
-      text: 'Ey, por favor, piénsalo bien... Mira cómo se puso Snoopy de triste 😢', noLabel: '¿Segura?' },
+      text: 'Ey, por favor, piénsalo bien... Me puse triste 😢', noLabel: '¿Segura?' },
     { img: 'img/4-suplicando.webp', alt: 'Snoopy suplicando con Woodstock',
       text: 'Dice que te quiere muchísimo y prometió portarse súper bien. ¡Por favooor! 🥺', noLabel: 'Piénsalo bien...' },
     { img: 'img/5-flor.webp', alt: 'Snoopy ofreciendo una flor',
