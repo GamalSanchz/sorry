@@ -461,7 +461,7 @@
   function reveal() {
     if (revealed) return;
     revealed = true;
-    notify('Rascó el vale y descubrió el rol de chocolate 🍫', 'Ya vio su premio', ['chocolate_bar']);
+    notify('Rascó el vale y descubrió el rol de chocolate 🍫', 'Ya vio su premio, ahora paga desgraciao', ['chocolate_bar']);
     scratch.classList.add('gone');
     scratchHint.classList.add('hidden');
     btnReveal.classList.add('hidden');
@@ -496,8 +496,8 @@
   btnYes.addEventListener('click', () => {
     notify(
       noCount || dodgeCount
-        ? `¡Le dio a "Sí, te perdono"! 💚 (antes intentó el "No" ${noCount + dodgeCount} veces 😂)`
-        : '¡Le dio a "Sí, te perdono" a la primera! 💚',
+        ? `¡Le dio a "Sí, te perdono"! 💚 (antes intentó el "No" ${noCount + dodgeCount} veces 😂, no la sigas cagando)`
+        : '¡Le dio a "Sí, te perdono" a la primera! 💚, no la sigas cagando',
       '¡TE PERDONÓ! 🎉', ['tada', 'green_heart'], 5, true
     );
     btnNo.style.display = 'none';
